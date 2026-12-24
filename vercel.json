@@ -1,0 +1,16 @@
+{
+  "framework": null,
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
+  "regions": ["fra1"],
+  "rewrites": [
+    {
+      "source": "/media/:name",
+      "destination": "/api/gift?action=media&name=:name"
+    },
+    {
+      "source": "/:action(login|password|save|lock|upload|content)",
+      "destination": "/api/gift?action=:action"
+    }
+  ]
+}

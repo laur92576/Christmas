@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="connect-src 'self' blob:"
+    />
+    <link rel="icon" href="data:," />
+    <title>圣诞星河</title>
+    <link rel="stylesheet" href="/style.css" />
+    <script src="/icons/lucide.min.js"></script>
+  </head>
+  <body>
+    <div id="sky"></div>
+    <canvas id="scene"></canvas><canvas id="fx"></canvas>
+    <div id="cards"></div>
+    <div id="wish"></div>
+    <header>
+      <button id="sound" title="音乐"><i data-lucide="volume-x"></i></button
+      ><button id="help" title="手势帮助">
+        <i data-lucide="circle-help"></i></button
+      ><button id="settings" title="设置">
+        <i data-lucide="settings-2"></i>
+      </button>
+    </header>
+    <form id="gate">
+      <div class="orn"><span>✦</span></div>
+      <h1>A Christmas<br /><em>Surprise for You</em></h1>
+      <p>Enter the secret word to unlock your gift.</p>
+      <label class="key"
+        ><i data-lucide="lock-keyhole"></i
+        ><input
+          id="secret"
+          aria-label="专属口令"
+          type="password"
+          placeholder="输入专属口令"
+          required
+          autocomplete="off" /><button title="开启礼物">
+          <i data-lucide="arrow-right"></i></button
+      ></label>
+      <small id="error"></small>
+    </form>
+    <nav hidden>
+      <button id="tree"><i data-lucide="tree-pine"></i>圣诞树</button
+      ><button id="space"><i data-lucide="orbit"></i>星空</button
+      ><button id="heart"><i data-lucide="heart"></i>比心</button
+      ><button id="fire"><i data-lucide="sparkles"></i>烟花</button
+      ><button id="cam"><i data-lucide="scan-face"></i>手势</button>
+    </nav>
+    <div id="tip" hidden></div>
+    <dialog>
+      <button class="close" title="关闭">×</button>
+      <section></section>
+    </dialog>
+    <script>
+      lucide.createIcons();
+    </script>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>
