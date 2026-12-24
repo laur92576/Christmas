@@ -11,35 +11,142 @@ export async function loadModel() {
     },
   );
 }
+// Let the browser choose its default camera if the preferred stream fails.
+export async function openCamera(devices) {
+  if (!devices?.getUserMedia)
+    throw new DOMException("Camera API unavailable", "NotSupportedError");
+  try {
+    return await devices.getUserMedia({
+      audio: false,
+      video: {
+        facingMode: { ideal: "user" },
+        width: { ideal: 640 },
+        height: { ideal: 480 },
+      },
+    });
+  } catch (error) {
+    if (
+      ![
+        "NotReadableError",
+        "AbortError",
+        "OverconstrainedError",
+        "NotFoundError",
+        "TrackStartError",
+      ].includes(error.name)
+    )
+      throw error;
+    await new Promise((resolve) => setTimeout(resolve, 450));
+    return devices.getUserMedia({ video: true, audio: false });
+  }
+}
+
+export function cameraMessage(stage, error) {
+  if (stage === "model") return "手势模型加载失败，请检查网络并重试（M1）";
+  if (stage === "play")
+    return "已连接摄像头，但画面未启动，请点击「手势」重试（V1）";
+  if (stage === "track")
+    return "手势识别中断，请关闭其他占用显卡的网页后重试（M2）";
+  if (stage === "ended")
+    return "摄像头连接已中断，请重新连接并点击「手势」（C4）";
+  const messages = {
+    NotAllowedError: "浏览器或系统限制了摄像头，请检查网站和系统权限（C1）",
+    NotFoundError: "未找到摄像头，请检查连接和浏览器默认摄像头（C2）",
+    NotReadableError:
+      "摄像头无法启动，可能被占用。请关闭其他视频应用或预览页后重试（C3）",
+    NotSupportedError:
+      "当前页面无法调用摄像头，请在 Chrome 或 Edge 中直接打开 HTTPS 网址（C5）",
+  };
+  return (
+    messages[error.name] ||
+    "摄像头启动失败（" + error.name + "），请点击「手势」重试"
+  );
+}
 export async function camera(api) {
-  let video = document.createElement("video"),
-    model,
-    stop = false;
+  const video = document.createElement("video");
+  let model,
+    stop = false,
+    stage = "camera";
   video.playsInline = true;
   video.muted = true;
   function close() {
+    if (stop) return;
     stop = true;
     video.srcObject?.getTracks().forEach((t) => t.stop());
+    video.srcObject = null;
     model?.close();
   }
   try {
-    video.srcObject = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: "user", width: 640 },
-    });
-    await video.play();
-    model = await loadModel();
-  } catch (err) {
+    video.srcObject = await openCamera(navigator.mediaDevices);
+    stage = "play";
+    let timer;
+    try {
+      await Promise.race([
+        video.play(),
+        new Promise((_, reject) => {
+          timer = setTimeout(() => reject(Error("video timeout")), 10000);
+        }),
+      ]);
+    } finally {
+      clearTimeout(timer);
+    }
+    stage = "model";
+    api.progress("摄像头已连接，正在加载手势模型…", 60000);
+    const pending = loadModel();
+    try {
+      model = await Promise.race([
+        pending,
+        new Promise((_, reject) => {
+          timer = setTimeout(() => reject(Error("model timeout")), 60000);
+        }),
+      ]);
+    } catch (error) {
+      pending.then((late) => late.close()).catch(() => {});
+      throw error;
+    } finally {
+      clearTimeout(timer);
+    }
+    stage = "ended";
+    const stream = video.srcObject.getVideoTracks()[0];
+    if (stream?.readyState !== "live") throw Error("stream ended");
+    stream.addEventListener(
+      "ended",
+      () => fail("ended", Error("stream ended")),
+      { once: true },
+    );
+  } catch (error) {
     close();
-    throw err;
+    throw new Error(cameraMessage(stage, error), { cause: error });
   }
-  let last = 0;
+  function fail(stage, error) {
+    if (stop) return;
+    close();
+    api.failed(cameraMessage(stage, error));
+  }
+  let last = 0,
+    frameTime = -1;
   const track = createTracker(api);
   function loop(t) {
     if (stop) return;
     requestAnimationFrame(loop);
-    if (t - last < 45 || api.paused() || video.readyState < 2) return;
+    if (
+      t - last < 45 ||
+      api.paused() ||
+      video.readyState < 2 ||
+      frameTime === video.currentTime
+    )
+      return;
     last = t;
-    track(model.detectForVideo(video, t).landmarks, t, innerWidth, innerHeight);
+    frameTime = video.currentTime;
+    try {
+      track(
+        model.detectForVideo(video, t).landmarks,
+        t,
+        innerWidth,
+        innerHeight,
+      );
+    } catch (error) {
+      fail("track", error);
+    }
   }
   requestAnimationFrame(loop);
   return close;

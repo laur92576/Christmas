@@ -12,5 +12,25 @@
       "source": "/:action(login|password|save|lock|upload|content)",
       "destination": "/api/gift?action=:action"
     }
+  ],
+  "headers": [
+    {
+      "source": "/vision/vision_bundle.mjs",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "text/javascript; charset=utf-8"
+        }
+      ]
+    },
+    {
+      "source": "/vision/wasm/:file.wasm",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/wasm"
+        }
+      ]
+    }
   ]
 }

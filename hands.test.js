@@ -56,3 +56,34 @@ test("retry after a miss, tolerate brief tracking loss, rearm after release", ()
   frame(600);
   assert.equal(tries, 3);
 });
+
+import { openCamera, cameraMessage } from "./public/hands.js";
+test("recover a busy stream with default video only", async () => {
+  const calls = [];
+  const stream = await openCamera({
+    async getUserMedia(options) {
+      calls.push(options);
+      if (calls.length === 1)
+        throw new DOMException("busy", "NotReadableError");
+      return "connected";
+    },
+  });
+  assert.equal(stream, "connected");
+  assert.deepEqual(calls[1], { video: true, audio: false });
+});
+test("do not repeat permission prompts or confuse model loading with permission", async () => {
+  let calls = 0;
+  const denied = new DOMException("blocked", "NotAllowedError");
+  await assert.rejects(
+    openCamera({
+      async getUserMedia() {
+        calls++;
+        throw denied;
+      },
+    }),
+    { name: "NotAllowedError" },
+  );
+  assert.equal(calls, 1);
+  assert.match(cameraMessage("camera", denied), /C1/);
+  assert.match(cameraMessage("model", denied), /M1/);
+});

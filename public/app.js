@@ -440,15 +440,23 @@ pad.onwheel = (e) => scale(Math.exp(-e.deltaY * 0.001));
 $("cam").onclick = async () => {
   if (hand) {
     hand();
+    tip("摄像头已关闭", 1500);
     hand = null;
     $("cam").classList.remove("active");
     release();
     return;
   }
   $("cam").disabled = true;
-  tip("正在启动手势识别…");
+  tip("正在连接摄像头…", 30000);
   try {
     hand = await camera({
+      progress: tip,
+      failed: (message) => {
+        hand = null;
+        $("cam").classList.remove("active");
+        release();
+        tip(message, 15000);
+      },
       aim,
       grab,
       release,
@@ -462,7 +470,7 @@ $("cam").onclick = async () => {
     tip("已开启手势识别，试试张开手掌");
   } catch (e) {
     console.warn(e);
-    tip("摄像头不可用，已切换到触控或鼠标操作");
+    tip(e.message, 15000);
   } finally {
     $("cam").disabled = false;
   }
@@ -476,4 +484,12 @@ panel({
     switchTo("tree");
     switchTo("space");
   },
+});
+
+window.addEventListener("pagehide", () => {
+  if (!hand) return;
+  hand();
+  hand = null;
+  $("cam").classList.remove("active");
+  release();
 });
