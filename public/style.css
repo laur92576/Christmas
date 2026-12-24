@@ -363,3 +363,16 @@ summary {
   margin-top: 16px;
   cursor: pointer;
 }
+#cameraList {
+  width: 100%;
+  padding: 12px;
+  background: #071b2c;
+  border: 1px solid #efcf90;
+  border-radius: 10px;
+  font: inherit;
+  color: inherit;
+}
+#cameraRetry {
+  background: #ffdf99;
+  color: #071b2c;
+}

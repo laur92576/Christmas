@@ -107,14 +107,6 @@ $("gate").onsubmit = async (e) => {
     document.querySelector("nav").hidden = false;
     burst(W / 2, H * 0.42);
     switchTo("tree");
-    if (navigator.permissions)
-      navigator.permissions
-        .query({ name: "camera" })
-        .then((p) => {
-          if (p.state === "granted" && !hand && !$("cam").disabled)
-            $("cam").click();
-        })
-        .catch(() => {});
     tip(
       "握拳旋转 · 张开手掌进入星空 · 捏合摘星\n双手比心送祝福 · 比耶放烟花 · 双手缩放\n点击下方「手势」启用摄像头，也可直接触控",
       6400,
@@ -437,6 +429,36 @@ pad.onpointerup = pad.onpointercancel = (e) => {
   hover = null;
 };
 pad.onwheel = (e) => scale(Math.exp(-e.deltaY * 0.001));
+let selectedCamera = "";
+const picker = $("cameraPicker");
+async function chooseCamera(message) {
+  const list = $("cameraList");
+  list.replaceChildren(new Option("浏览器默认摄像头", ""));
+  try {
+    const sources = await navigator.mediaDevices.enumerateDevices();
+    for (const source of sources) {
+      if (source.kind === "videoinput" && source.deviceId)
+        list.add(
+          new Option(source.label || "摄像头 " + list.length, source.deviceId),
+        );
+    }
+  } catch {}
+  list.selectedIndex = Math.max(
+    0,
+    Array.from(list.options).findIndex((o) => o.value === selectedCamera),
+  );
+  if (!selectedCamera && list.length === 2) list.selectedIndex = 1;
+  $("cameraReason").textContent = message;
+  $("tip").hidden = true;
+  if (!dialog.open) picker.showModal();
+  else tip(message, 15000);
+}
+$("cameraCancel").onclick = () => picker.close();
+$("cameraRetry").onclick = () => {
+  selectedCamera = $("cameraList").value;
+  picker.close();
+  $("cam").click();
+};
 $("cam").onclick = async () => {
   if (hand) {
     hand();
@@ -450,6 +472,7 @@ $("cam").onclick = async () => {
   tip("正在连接摄像头…", 30000);
   try {
     hand = await camera({
+      deviceId: selectedCamera,
       progress: tip,
       failed: (message) => {
         hand = null;
@@ -470,7 +493,18 @@ $("cam").onclick = async () => {
     tip("已开启手势识别，试试张开手掌");
   } catch (e) {
     console.warn(e);
-    tip(e.message, 15000);
+    if (
+      e.stage === "camera" &&
+      [
+        "AbortError",
+        "NotReadableError",
+        "NotFoundError",
+        "TrackStartError",
+        "OverconstrainedError",
+      ].includes(e.cause?.name)
+    )
+      await chooseCamera(e.message);
+    else tip(e.message, 15000);
   } finally {
     $("cam").disabled = false;
   }

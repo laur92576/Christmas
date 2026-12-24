@@ -12,14 +12,15 @@ export async function loadModel() {
   );
 }
 // Let the browser choose its default camera if the preferred stream fails.
-export async function openCamera(devices) {
+export async function openCamera(devices, deviceId) {
   if (!devices?.getUserMedia)
     throw new DOMException("Camera API unavailable", "NotSupportedError");
+  const selected = deviceId ? { deviceId: { exact: deviceId } } : {};
   try {
     return await devices.getUserMedia({
       audio: false,
       video: {
-        facingMode: { ideal: "user" },
+        ...(deviceId ? selected : { facingMode: { ideal: "user" } }),
         width: { ideal: 640 },
         height: { ideal: 480 },
       },
@@ -35,8 +36,21 @@ export async function openCamera(devices) {
       ].includes(error.name)
     )
       throw error;
-    await new Promise((resolve) => setTimeout(resolve, 450));
-    return devices.getUserMedia({ video: true, audio: false });
+    await new Promise((resolve) =>
+      setTimeout(resolve, error.name === "AbortError" ? 1200 : 450),
+    );
+    const video =
+      error.name === "AbortError"
+        ? {
+            ...selected,
+            width: { ideal: 320 },
+            height: { ideal: 240 },
+            frameRate: { ideal: 15 },
+          }
+        : deviceId
+          ? selected
+          : true;
+    return devices.getUserMedia({ video, audio: false });
   }
 }
 
@@ -49,6 +63,8 @@ export function cameraMessage(stage, error) {
   if (stage === "ended")
     return "摄像头连接已中断，请重新连接并点击「手势」（C4）";
   const messages = {
+    AbortError:
+      "浏览器中断了摄像头启动（C6）。请关闭其他视频应用和旧预览页，再选择摄像头。",
     NotAllowedError: "浏览器或系统限制了摄像头，请检查网站和系统权限（C1）",
     NotFoundError: "未找到摄像头，请检查连接和浏览器默认摄像头（C2）",
     NotReadableError:
@@ -76,7 +92,7 @@ export async function camera(api) {
     model?.close();
   }
   try {
-    video.srcObject = await openCamera(navigator.mediaDevices);
+    video.srcObject = await openCamera(navigator.mediaDevices, api.deviceId);
     stage = "play";
     let timer;
     try {
@@ -115,7 +131,10 @@ export async function camera(api) {
     );
   } catch (error) {
     close();
-    throw new Error(cameraMessage(stage, error), { cause: error });
+    throw Object.assign(
+      new Error(cameraMessage(stage, error), { cause: error }),
+      { stage },
+    );
   }
   function fail(stage, error) {
     if (stop) return;

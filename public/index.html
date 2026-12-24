@@ -57,6 +57,17 @@
       <button class="close" title="关闭">×</button>
       <section></section>
     </dialog>
+    <dialog id="cameraPicker" aria-labelledby="cameraTitle">
+      <h2 id="cameraTitle">选择摄像头</h2>
+      <p id="cameraReason"></p>
+      <select id="cameraList" aria-label="摄像头"></select>
+      <p>
+        优先选择内置或 USB
+        摄像头。若只有一个设备，先用系统相机测试，关闭相机后再试。
+      </p>
+      <button id="cameraRetry">重新连接</button>
+      <button id="cameraCancel">使用鼠标或触屏</button>
+    </dialog>
     <script>
       lucide.createIcons();
     </script>

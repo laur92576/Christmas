@@ -28,6 +28,8 @@ try {
     );
     window.streams = [];
     navigator.mediaDevices.getUserMedia = async (options) => {
+      if (!options.video.deviceId)
+        throw new DOMException("start aborted", "AbortError");
       const stream = await get(options);
       window.streams.push(stream);
       return stream;
@@ -40,6 +42,10 @@ try {
   await p.waitForTimeout(600);
   if (await p.locator("#cam:not(.active):enabled").count())
     await p.click("#cam");
+  await p.waitForSelector("#cameraPicker[open]", { timeout: 8000 });
+  assert.match(await p.innerText("#cameraReason"), /C6/);
+  await p.selectOption("#cameraList", { index: 1 });
+  await p.click("#cameraRetry");
   await p.waitForSelector("#cam.active", { timeout: 12000 });
   await p.waitForTimeout(700);
   assert.match(await p.innerText("#tip"), /已开启/);
